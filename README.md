@@ -47,16 +47,36 @@ npm run dev
 
 ## Refreshing the data
 
-SBDB data is built once locally and committed — there's no runtime call from the browser.
+The deployed site fetches asteroids directly from the SBDB Query API on the server, with a 7-day ISR cache tagged `sbdb-asteroids`. Three ways the cache invalidates:
+
+1. **Scheduled** — a Vercel Cron (`vercel.json`) hits `/api/refresh` daily at 06:00 UTC.
+2. **Manual** — the **Sync** button in the page header lets any user trigger a re-fetch on demand.
+3. **Time-based** — the 7-day `revalidate` window expires naturally between refreshes, so even with no cron and no clicks, data eventually refreshes.
+
+```
+   ┌──────────────┐ ── daily 06:00 UTC ──▶ ┐
+   │ Vercel Cron  │                        │
+   └──────────────┘                        │
+                                           ▼
+   ┌──────────────┐ ── click Sync ───▶ ┌──────────────────┐ ── revalidateTag ──▶ cache
+   │   browser    │                    │ /api/refresh     │
+   └──────────────┘                    └──────────────────┘
+                                           │
+   next page load ──▶ app/page.tsx ──▶ fetch(SBDB) [cache miss] ──▶ fresh data
+```
+
+**Authorization on `/api/refresh`** — the route accepts both authenticated cron requests (`Authorization: Bearer ${CRON_SECRET}`, auto-injected by Vercel) and unauthenticated manual requests. The response includes `triggered_by: "cron" | "manual"` for audit logging. `revalidateTag` is idempotent and cheap, so there's no abuse vector worth gating against — if hammered, SBDB's own rate limit becomes the ceiling.
+
+**Build-time fallback** — if SBDB is unreachable during a build, `lib/data.ts` falls back to the committed `public/asteroids.json` snapshot so the build never breaks on a transient upstream outage.
+
+**Refreshing the committed snapshot locally** (for the build-time fallback):
 
 ```bash
 npm run refresh-data
 git add public/asteroids.json public/asteroids.csv
-git commit -m "Refresh asteroid data from SBDB"
+git commit -m "chore(data): refresh snapshot from SBDB"
 git push
 ```
-
-Vercel redeploys automatically on push. End-to-end: under 90 seconds.
 
 ## Project structure
 

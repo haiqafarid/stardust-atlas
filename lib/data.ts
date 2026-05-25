@@ -2,15 +2,21 @@ import "server-only";
 import fs from "fs";
 import path from "path";
 import { AsteroidDataset, DatasetStats } from "./types";
+import { fetchAsteroidsFromSBDB } from "./sbdb";
 
-let cached: AsteroidDataset | null = null;
-
-export function loadAsteroids(): AsteroidDataset {
-  if (cached) return cached;
+function loadSnapshot(): AsteroidDataset {
   const file = path.join(process.cwd(), "public", "asteroids.json");
   const raw = fs.readFileSync(file, "utf8");
-  cached = JSON.parse(raw) as AsteroidDataset;
-  return cached;
+  return JSON.parse(raw) as AsteroidDataset;
+}
+
+export async function loadAsteroids(): Promise<AsteroidDataset> {
+  try {
+    return await fetchAsteroidsFromSBDB();
+  } catch (err) {
+    console.warn("[stardust] SBDB fetch failed, using bundled snapshot:", err);
+    return loadSnapshot();
+  }
 }
 
 export function computeStats(ds: AsteroidDataset): DatasetStats {
