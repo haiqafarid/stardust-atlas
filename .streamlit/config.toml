@@ -1,0 +1,15 @@
+# Streamlit server + theme configuration.
+# These settings make the app behave correctly behind a cloud proxy (Render/Railway).
+
+[server]
+headless = true
+enableCORS = false
+enableXsrfProtection = false
+
+[theme]
+base = "dark"
+primaryColor = "#f59e0b"
+backgroundColor = "#05070f"
+secondaryBackgroundColor = "#0d1117"
+textColor = "#e6ebf5"
+font = "sans serif"

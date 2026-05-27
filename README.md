@@ -1,247 +1,114 @@
-# Stardust Atlas
+# Stardust Atlas — Data Visualization Dashboard
 
-> An interactive atlas of main-belt asteroids, powered by NASA/JPL's Small-Body Database.
+An interactive data-visualization dashboard analyzing **main-belt asteroids** from NASA/JPL's Small-Body DataBase (SBDB). Built with Python, Pandas, NumPy, Matplotlib, Seaborn, and Streamlit.
 
-Project #70177899 — JPL Solar System Bodies. Built with Next.js, deployed on Vercel.
-
-[Live demo](https://stardust-atlas.vercel.app) · [Source on GitHub](https://github.com/haiqafarid/stardust-atlas)
+> **Course:** Exploratory Data Analysis · **Project:** Data Visualization Dashboard
+> **Dataset:** JPL Solar System Bodies (SBDB Query API, `sb-class=MBA`, 200 bodies)
 
 ---
 
-## Features
+## Dataset
 
-- Searchable, sortable table of 200 main-belt asteroids — name, semi-major axis, eccentricity, inclination, absolute magnitude, diameter.
-- Range filters for diameter and inclination, plus a name/designation search.
-- Three live charts — size distribution, inclination distribution, and an *a* vs. *e* scatter you can click into.
-- Detail panel for any selected asteroid with the full orbital element set (Ω, ω, M, epoch) and a deep-link to JPL's SBDB Lookup.
-- Static, dark-themed, fully responsive. No cookies, no tracking pixels, no backend.
-
-## Tech stack
-
-- **Framework** — [Next.js 14](https://nextjs.org/) App Router + TypeScript
-- **Styling** — [Tailwind CSS](https://tailwindcss.com/)
-- **Charts** — [Recharts](https://recharts.org/)
-- **Data pipeline** — Python (`scripts/build_data.py`) → static JSON in `/public`
-- **Hosting** — Vercel (Hobby tier)
-- **Observability** — Cloudflare Web Analytics, Sentry (Developer), BetterStack Uptime — all free tiers
-
-## Quick start
-
-```bash
-git clone git@github.com:haiqafarid/stardust-atlas.git
-cd stardust-atlas
-npm install
-npm run dev
-# open http://localhost:3000
-```
-
-### Scripts
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Start the dev server on port 3000 |
-| `npm run build` | Build the production bundle |
-| `npm start` | Run the production server (after `build`) |
-| `npm run lint` | Lint the codebase |
-| `npm run refresh-data` | Re-fetch asteroids from SBDB and rewrite `public/asteroids.{json,csv}` |
-
-## Refreshing the data
-
-The deployed site fetches asteroids directly from the SBDB Query API on the server, with a 7-day ISR cache tagged `sbdb-asteroids`. Three ways the cache invalidates:
-
-1. **Scheduled** — a Vercel Cron (`vercel.json`) hits `/api/refresh` daily at 06:00 UTC.
-2. **Manual** — the **Sync** button in the page header lets any user trigger a re-fetch on demand.
-3. **Time-based** — the 7-day `revalidate` window expires naturally between refreshes, so even with no cron and no clicks, data eventually refreshes.
+`data/sbdb_query.csv` is a direct export from the NASA/JPL SBDB Query API:
 
 ```
-   ┌──────────────┐ ── daily 06:00 UTC ──▶ ┐
-   │ Vercel Cron  │                        │
-   └──────────────┘                        │
-                                           ▼
-   ┌──────────────┐ ── click Sync ───▶ ┌──────────────────┐ ── revalidateTag ──▶ cache
-   │   browser    │                    │ /api/refresh     │
-   └──────────────┘                    └──────────────────┘
-                                           │
-   next page load ──▶ app/page.tsx ──▶ fetch(SBDB) [cache miss] ──▶ fresh data
+https://ssd-api.jpl.nasa.gov/sbdb_query.api?fields=full_name,a,e,i,om,w,ma,epoch,H,diameter&full-prec=true&limit=200&sb-class=MBA
 ```
 
-**Authorization on `/api/refresh`** — the route accepts both authenticated cron requests (`Authorization: Bearer ${CRON_SECRET}`, auto-injected by Vercel) and unauthenticated manual requests. The response includes `triggered_by: "cron" | "manual"` for audit logging. `revalidateTag` is idempotent and cheap, so there's no abuse vector worth gating against — if hammered, SBDB's own rate limit becomes the ceiling.
+| Column | Meaning | Unit |
+| --- | --- | --- |
+| `full_name` | Number + name + provisional designation | — |
+| `a` | Semi-major axis | AU |
+| `e` | Eccentricity | — |
+| `i` | Inclination to the ecliptic | deg |
+| `om` | Longitude of ascending node (Ω) | deg |
+| `w` | Argument of perihelion (ω) | deg |
+| `ma` | Mean anomaly | deg |
+| `epoch` | Orbital epoch | Julian date |
+| `H` | Absolute magnitude | mag |
+| `diameter` | Estimated diameter | km |
 
-**Build-time fallback** — if SBDB is unreachable during a build, `lib/data.ts` falls back to the committed `public/asteroids.json` snapshot so the build never breaks on a transient upstream outage.
-
-**Refreshing the committed snapshot locally** (for the build-time fallback):
-
-```bash
-npm run refresh-data
-git add public/asteroids.json public/asteroids.csv
-git commit -m "chore(data): refresh snapshot from SBDB"
-git push
-```
+The file name is kept exactly as provided and is **not** renamed.
 
 ## Project structure
 
 ```
-app/
-  layout.tsx          Root layout + metadata
-  page.tsx            Server component, loads data and renders the dashboard
-  globals.css         Tailwind + starfield background
-components/
-  Dashboard.tsx       Client orchestrator (state, filters, sort)
-  FilterBar.tsx       Search + range sliders
-  AsteroidTable.tsx   Sortable table
-  AsteroidDetail.tsx  Detail side-panel
-  StatCard.tsx        Top-of-page stat card
-  charts/
-    SizeHistogram.tsx
-    InclinationHistogram.tsx
-    AvsEScatter.tsx
-lib/
-  types.ts            Asteroid + dataset types
-  data.ts             Server-side data loader + stats
-public/
-  asteroids.json      Cleaned dataset (~76 KB, 200 rows)
-  asteroids.csv       Same data, CSV convenience copy
-scripts/
-  build_data.py       Refresh public/asteroids.* from the SBDB API
-  raw_sbdb.json       Cached raw API response (gitignored)
+stardust-atlas/
+├── data/
+│   └── sbdb_query.csv        # provided dataset (not renamed)
+├── notebooks/
+│   └── analysis.ipynb        # exploratory data analysis
+├── app.py                    # main Streamlit dashboard
+├── charts.py                 # all visualization functions (Matplotlib/Seaborn)
+├── filters.py                # data loading, cleaning, and filter functions
+├── requirements.txt          # dependencies
+└── README.md
 ```
 
-## Architecture
+## How to run
 
-### Project context
+```bash
+# 1. (optional) create a virtual environment
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 
-| Dimension | Reality |
-| --- | --- |
-| Purpose | University coursework project — non-commercial, hobby-tier |
-| Audience | 1,000+ visits/day as a design target (~30k/mo, ~9 GB/mo bandwidth) |
-| Team | 2–3 contributors |
-| Budget | $0/month — every tool stays free at the target traffic |
+# 2. install dependencies
+pip install -r requirements.txt
 
-### Data flow
-
-```
-                ┌─────────────────────────────────────┐
-                │  User's browser                      │
-                │  Next.js client (React + Recharts)   │
-                └──────────────────┬──────────────────┘
-                                   │ GET /, /asteroids.json
-                                   ▼
-                ┌─────────────────────────────────────┐
-                │  Vercel CDN                          │
-                │  – pre-rendered HTML/JS/CSS          │
-                │  – /asteroids.json (76 KB)           │
-                └──────────────────▲──────────────────┘
-                                   │ git push main → auto-deploy
-                ┌─────────────────────────────────────┐
-                │  GitHub  (CI: lint + build)          │
-                └──────────────────▲──────────────────┘
-                                   │ npm run refresh-data (manual)
-                ┌─────────────────────────────────────┐
-                │  NASA/JPL SBDB Query API             │
-                └─────────────────────────────────────┘
+# 3. launch the dashboard
+streamlit run app.py
 ```
 
-At build time, the server component reads `public/asteroids.json` from disk and pre-renders the page to HTML. At runtime, the browser fetches that HTML plus a client bundle; filtering, sorting, and chart binning are pure in-memory operations on the 200-row array. No application API, no DB cold-start, no per-request cost — which is what lets the $0 budget hold at 1k+ visits/day.
+The dashboard opens at <http://localhost:8501>.
 
-### Key trade-offs
+To explore the analysis notebook:
 
-| Decision | Chosen | Why |
-| --- | --- | --- |
-| Storage | Static JSON in `/public` | 200 rows × ~76 KB is smaller than the React + Recharts client bundle — shipping it with the deploy is the cheapest option. |
-| Filtering | Client-side `useMemo` | Sub-millisecond at 200 rows; zero serverless invocations. |
-| Hosting | Vercel (Hobby) | Native Next.js support, zero-config, free per-PR previews. Hobby permits non-commercial use, which covers a coursework project. |
-| Charts | Recharts | Smallest React-idiomatic bundle for the three chart shapes we need. |
-| State | `useState` + `useMemo` | Lighter than Redux/Zustand for 200 rows and three filters. |
-
-If the project ever pivots to commercial use or sustained bandwidth crosses 100 GB/mo, the documented fallback host is **Cloudflare Pages** (free, commercial-OK, unlimited bandwidth).
-
-### Scaling path
-
-| Tier | Trigger | Change |
-| --- | --- | --- |
-| **0 — Today** | — | Static site, 200 MBA asteroids, no backend. |
-| **1 — Full MBA class (~1.3M)** | "200 rows feels like a toy" | Move dataset to a hosted DB, add `/api/asteroids` with pagination, charts read pre-aggregated histograms from `/api/stats`. |
-| **2 — All small bodies** | Broader catalogue | Add `class` column + index; nightly cron via GitHub Actions to refresh. |
-| **3 — 3D orbital view** | Static charts no longer telling the story | Add Three.js / react-three-fiber, compute heliocentric XYZ per frame, LOD-cull at scale. |
-| **4 — Public API + users** | External dev interest | Real backend with rate limits + accounts; first tier that crosses out of $0. |
-
-## Deployment
-
-The project deploys to Vercel via GitHub auto-detect — no configuration required.
-
-### One-time setup
-
-1. Sign in to <https://vercel.com> with GitHub.
-2. **Add New… → Project** → select `haiqafarid/stardust-atlas`. Grant repo access if prompted.
-3. Vercel auto-detects Next.js. Leave the defaults — Framework Preset `Next.js`, Build Command `next build`, Output `.next`, Node.js 20.x, Install `npm install`.
-4. No environment variables required.
-5. Click **Deploy**.
-
-You'll get a URL like `https://stardust-atlas.vercel.app`. Every push to `main` triggers a production redeploy; every PR gets its own preview URL.
-
-### Smoke test (every deploy)
-
-- [ ] Stats cards render at the top (Asteroids shown, Largest, Smallest, Mean *a*).
-- [ ] Search for "Vesta" → table filters to 1 row.
-- [ ] Move *Max inclination* slider to ~5° → table shrinks.
-- [ ] Click a table row → detail panel populates on the right.
-- [ ] All three charts render; the *a* vs. *e* scatter is clickable and selects a row.
-
-### Troubleshooting
-
-| Symptom | Fix |
-| --- | --- |
-| Build fails with `Cannot find module 'recharts'` | Check the package is in `package.json` under `dependencies`; commit `package-lock.json`. |
-| `Module not found: Can't resolve '@/lib/types'` | Restore `"paths": { "@/*": ["./*"] }` in `tsconfig.json`. |
-| Page renders but shows "No asteroids match these filters" | `public/asteroids.json` is missing or empty. Run `npm run refresh-data` and commit. |
-| `refresh-data` script fails — SBDB unreachable | The script falls back to `scripts/raw_sbdb.json` if present. Otherwise fetch the URL from any browser and save the response there. |
-| Deployed page is blank | Check the DevTools console — most likely a missing `"use client"` directive on a component using hooks. |
-| Env var changes not reflected | Trigger a new deploy; env vars are baked in at build time, not hot-reloaded. |
-
-## Contributing
-
-The repo follows a small-team workflow appropriate for 2–3 contributors:
-
-- `main` is protected — all changes go through a PR.
-- Every PR requires one approval and a green CI run (lint + build).
-- Feature branches use `feat/<name>` or `fix/<name>`.
-- Vercel auto-publishes a preview URL on every PR — reviewers click it before approving.
-- Architectural decisions get an ADR under `docs/adr/`. Format: title, context, decision, consequences.
-
-The CI workflow (`.github/workflows/ci.yml`) is intentionally small:
-
-```yaml
-name: ci
-on: [push, pull_request]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
+```bash
+jupyter notebook notebooks/analysis.ipynb
 ```
 
-## Observability
+## Features
 
-All free tiers, sized for 1,000+ visits/day:
+### Data cleaning (Pandas)
+- Coerces string numeric fields to numbers.
+- Parses the packed `full_name` into `number`, `name`, and `designation`.
+- Handles missing values and engineers categorical features: `belt_zone`, `size_class`, `brightness_class`, plus `period_years` (Kepler's third law).
 
-| Tool | Free tier | Used for |
-| --- | --- | --- |
-| Cloudflare Web Analytics | Unlimited, cookie-less | Traffic + Core Web Vitals |
-| Sentry (Developer) | 5,000 errors/mo, source maps | Client-side JS errors with breadcrumbs |
-| BetterStack Uptime | 10 monitors, 3-min checks | Synthetic uptime + email paging |
+### Charts (Matplotlib / Seaborn) — 10 required + 2 bonus
+1. **Pie** — asteroids by belt zone (part-to-whole)
+2. **Histogram** — diameter distribution
+3. **Line** — diameter across discovery sequence (with rolling mean)
+4. **Bar** — mean diameter by belt zone
+5. **Scatter** — semi-major axis vs. eccentricity (size = diameter, color = zone)
+6. **Box** — inclination spread by belt zone
+7. **Heatmap** — correlation matrix of all numeric features
+8. **Area** — cumulative count across discovery sequence
+9. **Count** — asteroids per size class
+10. **Violin** — eccentricity density by belt zone
+- **Bonus:** bubble chart (H vs. diameter) and pair plot
 
-## References
+Every chart has a title, labeled axes, a legend where applicable, and a consistent dark "space" theme.
 
-- [NASA/JPL SBDB Query API](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html)
-- [Next.js docs](https://nextjs.org/docs)
-- [Recharts](https://recharts.org/)
-- [Vercel docs](https://vercel.com/docs)
+### Filters (all six types, all linked to every chart)
+- **Search / text** — by name or designation
+- **Category dropdown** — belt zone
+- **Multi-select** — size class
+- **Numeric range sliders** — diameter and semi-major axis
+- **Discovery-sequence range** — catalog number (this dataset has no calendar dates, so catalog number is the natural sequence proxy)
+- **Reset / clear** — restores all filters to default
 
-## License
+Applying any filter updates **all** charts and the KPI cards simultaneously, because every chart reads from the same filtered DataFrame.
 
-MIT. Code is released under the MIT License. Data is public domain via NASA/JPL.
+## Key insights
+
+- The semi-major-axis vs. eccentricity view reveals the belt's sub-structure: the Kirkwood resonance gaps cleanly separate inner, middle, and outer zones.
+- `H` (absolute magnitude) and `diameter` are strongly correlated — magnitude is effectively a size proxy.
+- The size distribution is heavily right-skewed: Ceres (~939 km) dominates while most bodies are 50–200 km.
+- Most asteroids have modest eccentricity and inclination, with a long tail of dynamically "excited" bodies (inclination up to ~35°).
+
+## Deployment (optional)
+
+The dashboard deploys free on **Streamlit Community Cloud**: push this folder to GitHub, then point <https://share.streamlit.io> at `app.py`. It also runs on Render or Railway as a Python web service (start command: `streamlit run app.py --server.port $PORT`).
+
+## Tech stack
+
+Python 3 · Pandas · NumPy · Matplotlib · Seaborn · Streamlit
