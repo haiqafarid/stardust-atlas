@@ -4,10 +4,13 @@ app.py — Stardust Atlas
 Interactive data-visualization dashboard for main-belt asteroids
 (NASA/JPL Small-Body DataBase).
 
+Author : Haiqa Farid
+Course : Exploratory Data Analysis
+
 Run locally:
     streamlit run app.py
 
-Stack: Python · Pandas · NumPy · Matplotlib · Seaborn · Streamlit
+Stack: Python | Pandas | NumPy | Matplotlib | Seaborn | Streamlit
 """
 
 from __future__ import annotations
@@ -15,41 +18,53 @@ from __future__ import annotations
 import warnings
 warnings.filterwarnings("ignore")
 
+import matplotlib.pyplot as plt
 import streamlit as st
 
 import charts
 import filters
 
+# --- Author identity (shown in header + footer) ------------------------------
+STUDENT_NAME = "Haiqa Farid"
+SAP_ID = ""  # <- add your SAP ID here; it will appear in the header automatically
+
 # --- Page config -------------------------------------------------------------
 st.set_page_config(
-    page_title="Stardust Atlas — Main-Belt Asteroids",
+    page_title="Stardust Atlas - Main-Belt Asteroids",
     page_icon="*",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# --- Light CSS polish (consistent dark theme) --------------------------------
+# --- Monochrome theme polish -------------------------------------------------
 st.markdown(
     """
     <style>
-    .stApp { background-color: #05070f; }
+    .stApp { background-color: #0a0c10; }
     .block-container { padding-top: 2rem; }
-    h1, h2, h3 { color: #e6ebf5; }
+    h1, h2, h3 { color: #e8eaed; }
     [data-testid="stMetric"] {
-        background: #0d1117; border: 1px solid #2a2f3a;
+        background: #0f1216; border: 1px solid #2a2e35;
         border-radius: 12px; padding: 14px 16px;
     }
-    [data-testid="stMetricLabel"] { color: #8b93a7; }
-    [data-testid="stSidebar"] { background-color: #0a0e1a; }
+    [data-testid="stMetricLabel"] { color: #868c95; }
+    [data-testid="stSidebar"] { background-color: #0f1216; }
+    a { color: #e0a82e !important; }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 
+def show(fig):
+    """Render a Matplotlib figure in Streamlit and close it to avoid leaking
+    figures across reruns (every filter change reruns the whole script)."""
+    st.pyplot(fig, use_container_width=True)
+    plt.close(fig)
+
+
 @st.cache_data
 def get_data():
-    """Load + clean once, cached across reruns."""
     return filters.load_data("data/sbdb_query.csv")
 
 
@@ -57,23 +72,25 @@ df_raw = get_data()
 
 # --- Header ------------------------------------------------------------------
 st.title("Stardust Atlas")
+_credit = f"By {STUDENT_NAME}" + (f"  ·  SAP ID {SAP_ID}" if SAP_ID else "")
 st.caption(
-    "An interactive atlas of main-belt asteroids — orbital and physical "
-    "parameters from NASA/JPL's Small-Body DataBase (sb-class=MBA, 200 bodies)."
+    "An interactive atlas of main-belt asteroids - orbital and physical "
+    "parameters from NASA/JPL's Small-Body DataBase (sb-class=MBA, 200 bodies).  "
+    f"{_credit}"
 )
 
 # =============================================================================
 # SIDEBAR — all six required filter types
 # =============================================================================
 st.sidebar.header("Filters")
+st.sidebar.caption(f"Dashboard by {STUDENT_NAME}")
 
-# Reset / Clear filters button (uses a session-state nonce to reset widgets).
 if "reset" not in st.session_state:
     st.session_state.reset = 0
 if st.sidebar.button("Reset / Clear filters", use_container_width=True):
     st.session_state.reset += 1
     st.rerun()
-key = st.session_state.reset  # changes widget keys to force defaults
+key = st.session_state.reset
 
 # 1. Search / text filter
 search = st.sidebar.text_input(
@@ -126,71 +143,91 @@ df = filters.filter_by_number_range(df, n_lo, n_hi)
 # KPI SUMMARY CARDS
 # =============================================================================
 k = filters.kpis(df)
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Asteroids shown", f"{k['count']}", f"of {len(df_raw)} total")
 c2.metric("Mean diameter", f"{k['mean_diameter']:.1f} km")
 c3.metric("Largest", f"{k['largest_diameter']:.0f} km", k["largest_name"])
 c4.metric("Mean a", f"{k['mean_a']:.2f} AU")
+c5.metric("Fastest", f"{k['fastest_velocity']:.1f} km/s", k["fastest_name"])
 
 if df.empty:
     st.warning("No asteroids match the current filters. Try widening a range or "
                "clearing filters.")
     st.stop()
 
+# =============================================================================
+# NAMED-ASTEROID SPOTLIGHT (unique feature)
+# =============================================================================
+st.subheader("Asteroid spotlight")
+spot_names = df.sort_values("number")["name"].tolist()
+pick = st.selectbox("Pick an asteroid to profile", spot_names, key=f"spot_{key}")
+row = df[df["name"] == pick].iloc[0]
+s1, s2, s3, s4, s5 = st.columns(5)
+s1.metric("Diameter", f"{row['diameter']:.1f} km")
+s2.metric("Orbital velocity", f"{row['velocity_kms']:.2f} km/s")
+s3.metric("Orbital period", f"{row['period_years']:.2f} yr")
+s4.metric("Relative mass", f"{row['rel_mass']:.4f}", "vs. Ceres = 1.0")
+s5.metric("Belt zone", str(row["belt_zone"]), str(row["size_class"]))
+st.caption(
+    f"#{int(row['number'])} {row['name']} ({row['designation']}) - "
+    f"a = {row['a']:.3f} AU, e = {row['e']:.3f}, i = {row['i']:.2f} deg, "
+    f"H = {row['H']:.2f} mag"
+)
+
 st.divider()
 
 # =============================================================================
 # CHARTS — grouped logically, all driven by the filtered frame `df`
 # =============================================================================
+st.subheader("Belt structure")
+b1, b2 = st.columns(2)
+with b1:
+    show(charts.kirkwood_gaps(df))      # unique: Kirkwood gap analysis
+with b2:
+    show(charts.scatter_a_vs_e(df))
+
 st.subheader("Distributions")
 r1c1, r1c2 = st.columns(2)
 with r1c1:
-    st.pyplot(charts.hist_diameter(df), use_container_width=True)
+    show(charts.hist_diameter(df))
 with r1c2:
-    st.pyplot(charts.count_size_class(df), use_container_width=True)
+    show(charts.count_size_class(df))
 
 st.subheader("Composition & Comparison")
 r2c1, r2c2 = st.columns(2)
 with r2c1:
-    st.pyplot(charts.pie_belt_zone(df), use_container_width=True)
+    show(charts.pie_belt_zone(df))
 with r2c2:
-    st.pyplot(charts.bar_mean_diameter_by_zone(df), use_container_width=True)
+    show(charts.bar_mean_diameter_by_zone(df))
 
-st.subheader("Relationships")
+st.subheader("Relationships & Density")
 r3c1, r3c2 = st.columns(2)
 with r3c1:
-    st.pyplot(charts.scatter_a_vs_e(df), use_container_width=True)
+    show(charts.bubble_H_vs_diameter(df))
 with r3c2:
-    st.pyplot(charts.bubble_H_vs_diameter(df), use_container_width=True)
+    show(charts.violin_ecc_by_zone(df))
 
-st.subheader("Spread & Density")
+st.subheader("Spread, Sequence & Correlation")
 r4c1, r4c2 = st.columns(2)
 with r4c1:
-    st.pyplot(charts.box_inclination_by_zone(df), use_container_width=True)
+    show(charts.box_inclination_by_zone(df))
 with r4c2:
-    st.pyplot(charts.violin_ecc_by_zone(df), use_container_width=True)
-
-st.subheader("Sequence & Correlation")
-r5c1, r5c2 = st.columns(2)
-with r5c1:
-    st.pyplot(charts.line_diameter_by_number(df), use_container_width=True)
-with r5c2:
-    st.pyplot(charts.area_cumulative_count(df), use_container_width=True)
-
-st.pyplot(charts.heatmap_correlation(df), use_container_width=True)
+    show(charts.line_diameter_by_number(df))
+show(charts.area_cumulative_count(df))
+show(charts.heatmap_correlation(df))
 
 # --- Optional: pair plot (bonus) and raw data --------------------------------
-with st.expander("Bonus — pairwise relationships (pair plot)"):
-    st.pyplot(charts.pairplot_core(df), use_container_width=True)
+with st.expander("Bonus - pairwise relationships (pair plot)"):
+    show(charts.pairplot_core(df))
 
 with st.expander("View filtered data table"):
     st.dataframe(
         df[["number", "name", "designation", "a", "e", "i", "H", "diameter",
-            "belt_zone", "size_class"]].reset_index(drop=True),
+            "velocity_kms", "rel_mass", "belt_zone", "size_class"]].reset_index(drop=True),
         use_container_width=True, height=320,
     )
 
 st.caption(
-    "Source: NASA/JPL SBDB Query API · Built with Pandas, Matplotlib, Seaborn & "
-    "Streamlit · Stardust Atlas"
+    f"Source: NASA/JPL SBDB Query API | Built with Pandas, Matplotlib, Seaborn & "
+    f"Streamlit | Stardust Atlas by {STUDENT_NAME}"
 )

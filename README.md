@@ -2,8 +2,11 @@
 
 An interactive data-visualization dashboard analyzing **main-belt asteroids** from NASA/JPL's Small-Body DataBase (SBDB). Built with Python, Pandas, NumPy, Matplotlib, Seaborn, and Streamlit.
 
-> **Course:** Exploratory Data Analysis · **Project:** Data Visualization Dashboard
+> **Author:** Haiqa Farid · **Course:** Exploratory Data Analysis
+> **Project:** Data Visualization Dashboard
 > **Dataset:** JPL Solar System Bodies (SBDB Query API, `sb-class=MBA`, 200 bodies)
+
+The dashboard uses a distinctive monochrome (grayscale) theme with a single gold accent, and includes several analyses beyond the basics: a Kirkwood-gap view of the belt's resonance structure, derived relative-mass and orbital-velocity features, and a named-asteroid spotlight.
 
 ---
 
@@ -71,9 +74,9 @@ jupyter notebook notebooks/analysis.ipynb
 ### Data cleaning (Pandas)
 - Coerces string numeric fields to numbers.
 - Parses the packed `full_name` into `number`, `name`, and `designation`.
-- Handles missing values and engineers categorical features: `belt_zone`, `size_class`, `brightness_class`, plus `period_years` (Kepler's third law).
+- Handles missing values and engineers features: categorical `belt_zone`, `size_class`, `brightness_class`; `period_years` (Kepler's third law); `rel_mass` (relative mass proxy from diameter³, Ceres = 1.0); and `velocity_kms` (mean orbital velocity).
 
-### Charts (Matplotlib / Seaborn) — 10 required + 2 bonus
+### Charts (Matplotlib / Seaborn) — 10 required + extras
 1. **Pie** — asteroids by belt zone (part-to-whole)
 2. **Histogram** — diameter distribution
 3. **Line** — diameter across discovery sequence (with rolling mean)
@@ -84,9 +87,10 @@ jupyter notebook notebooks/analysis.ipynb
 8. **Area** — cumulative count across discovery sequence
 9. **Count** — asteroids per size class
 10. **Violin** — eccentricity density by belt zone
-- **Bonus:** bubble chart (H vs. diameter) and pair plot
+- **Unique:** Kirkwood-gap chart (semi-major-axis histogram annotated with the 3:1, 5:2, 7:3, and 2:1 Jupiter resonances) and a named-asteroid spotlight panel showing any chosen body's derived metrics.
+- **Bonus:** bubble chart (H vs. diameter) and pair plot.
 
-Every chart has a title, labeled axes, a legend where applicable, and a consistent dark "space" theme.
+Every chart has a title, labeled axes, a legend where applicable, and a consistent monochrome + gold-accent theme.
 
 ### Filters (all six types, all linked to every chart)
 - **Search / text** — by name or designation
@@ -105,9 +109,31 @@ Applying any filter updates **all** charts and the KPI cards simultaneously, bec
 - The size distribution is heavily right-skewed: Ceres (~939 km) dominates while most bodies are 50–200 km.
 - Most asteroids have modest eccentricity and inclination, with a long tail of dynamically "excited" bodies (inclination up to ~35°).
 
-## Deployment (optional)
+## Deployment
 
-The dashboard deploys free on **Streamlit Community Cloud**: push this folder to GitHub, then point <https://share.streamlit.io> at `app.py`. It also runs on Render or Railway as a Python web service (start command: `streamlit run app.py --server.port $PORT`).
+A Streamlit app is a long-running Python server, so it deploys to a web-service host (Render, Railway, or Streamlit Community Cloud) — **not** to a static/serverless host like Vercel.
+
+### Option A — Render (recommended)
+
+The repo ships a `render.yaml` and `.streamlit/config.toml`, so deployment is essentially one click:
+
+1. Push this folder to GitHub.
+2. Go to <https://render.com> → New + → Web Service → select the repo.
+3. Render reads `render.yaml` and configures the build/start commands automatically. If setting them by hand:
+   - Build command: `pip install -r requirements.txt`
+   - Start command: `streamlit run app.py --server.port $PORT --server.address 0.0.0.0`
+4. Click Create. You get a URL like `https://stardust-atlas.onrender.com`.
+
+Bind to Render's injected `$PORT` (never a hard-coded port). Free web services sleep after ~15 min idle, so the first visit after a nap takes ~30 s to wake.
+
+### Option B — Streamlit Community Cloud (simplest)
+
+Push to GitHub, then at <https://share.streamlit.io> click New app → pick the repo, branch `main`, file `app.py` → Deploy. Reads `requirements.txt` automatically and redeploys on every push.
+
+### Option C — Railway
+
+New Project → Deploy from GitHub repo → set the start command to
+`streamlit run app.py --server.port $PORT --server.address 0.0.0.0` → Generate Domain under Networking.
 
 ## Tech stack
 
