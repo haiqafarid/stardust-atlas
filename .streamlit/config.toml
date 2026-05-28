@@ -5,6 +5,9 @@
 headless = true
 enableCORS = false
 enableXsrfProtection = false
+# Disable the file watcher in deployment — avoids "inotify watch limit reached"
+# on hosts like Streamlit Community Cloud and removes needless reload overhead.
+fileWatcherType = "none"
 
 [theme]
 base = "dark"

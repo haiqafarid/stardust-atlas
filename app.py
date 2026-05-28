@@ -59,7 +59,7 @@ st.markdown(
 def show(fig):
     """Render a Matplotlib figure in Streamlit and close it to avoid leaking
     figures across reruns (every filter change reruns the whole script)."""
-    st.pyplot(fig, use_container_width=True)
+    st.pyplot(fig, width="stretch")
     plt.close(fig)
 
 
@@ -87,7 +87,7 @@ st.sidebar.caption(f"Dashboard by {STUDENT_NAME}")
 
 if "reset" not in st.session_state:
     st.session_state.reset = 0
-if st.sidebar.button("Reset / Clear filters", use_container_width=True):
+if st.sidebar.button("Reset / Clear filters", width="stretch"):
     st.session_state.reset += 1
     st.rerun()
 key = st.session_state.reset
@@ -148,7 +148,7 @@ c1.metric("Asteroids shown", f"{k['count']}", f"of {len(df_raw)} total")
 c2.metric("Mean diameter", f"{k['mean_diameter']:.1f} km")
 c3.metric("Largest", f"{k['largest_diameter']:.0f} km", k["largest_name"])
 c4.metric("Mean a", f"{k['mean_a']:.2f} AU")
-c5.metric("Fastest", f"{k['fastest_velocity']:.1f} km/s", k["fastest_name"])
+c5.metric("Fastest", f"{k.get('fastest_velocity', 0):.1f} km/s", k.get("fastest_name", "-"))
 
 if df.empty:
     st.warning("No asteroids match the current filters. Try widening a range or "
@@ -224,7 +224,7 @@ with st.expander("View filtered data table"):
     st.dataframe(
         df[["number", "name", "designation", "a", "e", "i", "H", "diameter",
             "velocity_kms", "rel_mass", "belt_zone", "size_class"]].reset_index(drop=True),
-        use_container_width=True, height=320,
+        width="stretch", height=320,
     )
 
 st.caption(
